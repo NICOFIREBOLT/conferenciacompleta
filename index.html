@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conferência de Guias (Memória + PDF)</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #1e1e1e;
+            color: #f0f0f0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        .container-dados {
+            flex: 1;
+            max-width: 450px;
+            background: #2b2b2b;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        }
+
+        .container-lista {
+            flex: 1.5;
+            max-width: 600px;
+            background: #2b2b2b;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            height: 80vh; /* Altura fixa para permitir rolagem interna */
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1, h2 {
+            text-align: center;
+            color: #58a6ff;
+            margin-top: 0;
+        }
+
+        textarea {
+            width: 100%;
+            height: 250px;
+            background: #1a1a1a;
+            border: 1px solid #444;
+            color: #fff;
+            padding: 10px;
+            box-sizing: border-box;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        /* --- Botões --- */
+        .botoes-acao {
+            display: grid;
+            /* 3 colunas: Processar (maior), Limpar, PDF */
+            grid-template-columns: 2fr 1fr 1fr; 
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        button {
+            padding: 12px 10px; /* Menor padding para caber */
+            font-size: 14px; /* Fonte menor */
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        #btnProcessar {
+            background: #238636;
+            color: #fff;
+        }
+        #btnProcessar:hover {
+            background: #2ea043;
+        }
+
+        #btnLimpar {
+            background: #d9534f;
+            color: #fff;
+        }
+        #btnLimpar:hover {
+            background: #e76a66;
+        }
+
+        /* Botão de PDF */
+        #btnPDF {
+            background: #007bff;
+            color: #fff;
+        }
+        #btnPDF:hover {
+            background: #009fff;
+        }
+
+
+        /* --- Informações do Topo --- */
+        #info-header {
+            display: flex;
+            justify-content: space-between;
+            background: #333;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        #info-header div {
+            text-align: center;
+        }
+        #info-header span {
+            font-size: 14px;
+            color: #aaa;
+            display: block;
+        }
+        #info-header p {
+            font-size: 20px;
+            font-weight: bold;
+            color: #58a6ff;
+            margin: 5px 0 0 0;
+        }
+
+        /* --- Detalhe do Paciente --- */
+        #info-detalhe {
+            background: #1a1a1a;
+            border: 1px solid #444;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            min-height: 50px;
+        }
+        #info-detalhe p {
+            margin: 0;
+            font-size: 18px;
+            font-weight: bold;
+            color: #f0c419;
+        }
+        #info-detalhe span {
+            color: #888;
+            font-style: italic;
+        }
+
+        /* --- Lista de Guias --- */
+        #lista-guias {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto; /* Rolagem interna */
+            flex-grow: 1;
+        }
+        #lista-guias li {
+            display: flex;
+            align-items: center;
+            padding: 12px 5px;
+            border-bottom: 1px solid #444;
+        }
+        #lista-guias li:last-child {
+            border-bottom: none;
+        }
+
+        #lista-guias input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            margin-right: 15px;
+            flex-shrink: 0;
+        }
+
+        .guia-numero {
+            font-size: 16px;
+            font-weight: bold;
+            color: #c9d1d9;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .guia-numero:hover {
+            color: #58a6ff;
+        }
+
+        #lista-guias li.pago .guia-numero {
+            text-decoration: line-through;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container-dados">
+        <h1>1. Inserir Dados</h1>
+        <p>Cole o conteúdo do seu arquivo <strong>.CSV</strong> aqui:</p>
+        <textarea id="dadosInput" placeholder="Nº Guia Operadora,Situação da Guia,Remessa,..."></textarea>
+        
+        <div class="botoes-acao">
+            <button id="btnProcessar">Processar Guias</button>
+            <button id="btnLimpar">Limpar Salvos</button>
+            <button id="btnPDF">Exportar PDF</button> </div>
+        
+        <h2 style="margin-top: 30px;">Detalhe do Paciente</h2>
+        <div id="info-detalhe">
+            <span>Clique em um nº de guia na lista</span>
+        </div>
+    </div>
+
+    <div class="container-lista" id="containerListaPDF">
+        <h1>2. Conferir Guias</h1>
+        
+        <div id="info-header">
+            <div>
+                <span>Nº Remessa</span>
+                <p id="header-remessa">---</p>
+            </div>
+            <div>
+                <span>Valor Total da Remessa</span>
+                <p id="header-total">---</p>
+            </div>
+        </div>
+        
+        <ul id="lista-guias">
+            </ul>
+    </div>
+
+    <script>
+        // Importa o jsPDF
+        const { jsPDF } = window.jspdf;
+
+        const btnProcessar = document.getElementById('btnProcessar');
+        const btnLimpar = document.getElementById('btnLimpar');
+        const btnPDF = document.getElementById('btnPDF'); // Pega o novo botão
+        
+        // ---- FUNÇÃO PRINCIPAL: PROCESSAR OS DADOS ----
+        btnProcessar.addEventListener('click', () => {
+            // (Código de processamento idêntico ao anterior)
+            const texto = document.getElementById('dadosInput').value;
+            const linhas = texto.split('\n').filter(linha => linha.trim() !== '');
+            
+            const remessaEl = document.getElementById('header-remessa');
+            const totalEl = document.getElementById('header-total');
+            const listaEl = document.getElementById('lista-guias');
+            const detalheEl = document.getElementById('info-detalhe');
+
+            listaEl.innerHTML = '';
+            remessaEl.textContent = '---';
+            totalEl.textContent = '---';
+            detalheEl.innerHTML = '<span>Clique em um nº de guia na lista</span>';
+
+            if (linhas.length < 2) {
+                alert("Dados insuficientes. Cole o CSV, incluindo o cabeçalho.");
+                return;
+            }
+
+            const cabecalho = linhas.shift(); 
+            
+            try {
+                const primeiraLinhaColunas = linhas[0].split(','); 
+                const numRemessa = primeiraLinhaColunas[2].trim();
+                remessaEl.textContent = numRemessa;
+
+                const totalRemessaStr = primeiraLinhaColunas[24].trim().replace('.', '').replace(',', '.');
+                const totalRemessa = parseFloat(totalRemessaStr);
+                
+                totalEl.textContent = !isNaN(totalRemessa) ? 
+                    totalRemessa.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 
+                    "R$ 0,00";
+
+            } catch (e) {
+                alert("Erro ao ler as informações de cabeçalho. Verifique o formato CSV.");
+                console.error(e);
+                return;
+            }
+
+            linhas.forEach(linha => {
+                const colunas = linha.split(',');
+                if (colunas.length < 25) return; 
+
+                const numGuia = colunas[0].trim();
+                const nomePaciente = colunas[9].trim();
+                const storageKey = 'pago_' + numGuia;
+
+                const li = document.createElement('li');
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                
+                const spanGuia = document.createElement('span');
+                spanGuia.className = 'guia-numero';
+                spanGuia.textContent = numGuia;
+                spanGuia.dataset.nome = nomePaciente;
+
+                if (localStorage.getItem(storageKey) === 'true') {
+                    checkbox.checked = true;
+                    li.classList.add('pago');
+                }
+
+                spanGuia.addEventListener('click', () => {
+                    const pNome = document.createElement('p');
+                    pNome.textContent = spanGuia.dataset.nome;
+                    detalheEl.innerHTML = '';
+                    detalheEl.appendChild(pNome);
+                });
+
+                checkbox.addEventListener('change', () => {
+                    if (checkbox.checked) {
+                        li.classList.add('pago');
+                        localStorage.setItem(storageKey, 'true');
+                    } else {
+                        li.classList.remove('pago');
+                        localStorage.removeItem(storageKey);
+                    }
+                });
+
+                li.appendChild(checkbox);
+                li.appendChild(spanGuia);
+                listaEl.appendChild(li);
+            });
+        });
+
+        // ---- FUNÇÃO EXTRA: LIMPAR MARCAÇÕES ----
+        btnLimpar.addEventListener('click', () => {
+            if (!confirm('Tem certeza que deseja LIMPAR TODAS as marcações de pagamento salvas?')) {
+                return;
+            }
+
+            Object.keys(localStorage).forEach(key => {
+                if (key.startsWith('pago_')) {
+                    localStorage.removeItem(key);
+                }
+            });
+
+            document.querySelectorAll('#lista-guias li').forEach(li => {
+                li.classList.remove('pago');
+                li.querySelector('input[type="checkbox"]').checked = false;
+            });
+            
+            alert("Marcações salvas foram limpas!");
+        });
+
+        // ---- NOVA FUNÇÃO: EXPORTAR PDF ----
+        btnPDF.addEventListener('click', () => {
+            const numRemessa = document.getElementById('header-remessa').textContent;
+            if (numRemessa === '---') {
+                alert("Primeiro processe os dados antes de exportar.");
+                return;
+            }
+
+            // Pega os elementos
+            const containerLista = document.getElementById('containerListaPDF');
+            const listaGuias = document.getElementById('lista-guias');
+
+            // Salva os estilos originais
+            const oldContainerHeight = containerLista.style.height;
+            const oldListOverflow = listaGuias.style.overflowY;
+
+            // **TRUQUE:** Remove a altura fixa e a rolagem
+            // para que o html2canvas capture a lista inteira
+            containerLista.style.height = 'auto';
+            listaGuias.style.overflowY = 'visible';
+
+            // Mostra um feedback
+            btnPDF.textContent = "Gerando PDF...";
+            btnPDF.disabled = true;
+
+            html2canvas(containerLista, {
+                scale: 2, // Melhora a resolução
+                useCORS: true,
+                // Garante que capture todo o conteúdo (mesmo fora da tela)
+                windowHeight: containerLista.scrollHeight 
+            }).then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                
+                // Cria o PDF com o tamanho exato da imagem gerada
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'px',
+                    format: [canvas.width, canvas.height]
+                });
+                
+                pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                pdf.save(`conferencia_remessa_${numRemessa}.pdf`);
+
+                // **IMPORTANTE:** Restaura os estilos originais
+                containerLista.style.height = oldContainerHeight;
+                listaGuias.style.overflowY = oldListOverflow;
+                
+                // Restaura o botão
+                btnPDF.textContent = "Exportar PDF";
+                btnPDF.disabled = false;
+            });
+        });
+
+    </script>
+
+</body>
+</html>
